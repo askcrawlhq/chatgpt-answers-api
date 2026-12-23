@@ -1,7 +1,7 @@
 // Ask ChatGPT (chatgpt.com, signed out) a question and read back the answers as JSON.
 // Node.js 18+, no packages. The script calls the hosted AskCrawl API; it does not scrape anything itself.
 //
-//   export API_KEY=ac_DEMO-public-samples-no-charge   # free demo key: returns a saved sample job
+//   export ASKCRAWL_API_KEY=ac_DEMO-public-samples-no-charge   # free demo key: returns a saved sample job
 //   node chatgpt_answers.mjs "best crm for small business"            # quote only: free, creates nothing
 //   node chatgpt_answers.mjs "best crm for small business" --submit   # run it, wait, print the answers
 //   node chatgpt_answers.mjs "best crm for small business" --samples 3 --country GB \
@@ -9,7 +9,7 @@
 //   node chatgpt_answers.mjs "..." --submit --json > answers.jsonl     # raw JSON, one answer per line
 //
 // Prices and countries: https://api.askcrawl.com/v1/catalog
-import { randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
 
 const API = "https://api.askcrawl.com";
@@ -26,8 +26,8 @@ const { values: opts, positionals: prompts } = parseArgs({
     json: { type: "boolean", default: false },
   },
 });
-if (!process.env.API_KEY) {
-  console.error("Set API_KEY first: a key from https://www.askcrawl.com/console/keys/ or ac_DEMO-public-samples-no-charge");
+if (!process.env.ASKCRAWL_API_KEY) {
+  console.error("Set ASKCRAWL_API_KEY first: a key from https://www.askcrawl.com/console/keys/?utm_source=chatgpt-answers-api or ac_DEMO-public-samples-no-charge");
   process.exit(1);
 }
 if (prompts.length === 0) {
@@ -38,7 +38,7 @@ if (prompts.length === 0) {
 async function call(method, path, body, headers = {}) {
   const response = await fetch(API + path, {
     method,
-    headers: { Authorization: `Bearer ${process.env.API_KEY}`, "Content-Type": "application/json", ...headers },
+    headers: { Authorization: `Bearer ${process.env.ASKCRAWL_API_KEY}`, "Content-Type": "application/json", ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const payload = await response.json();
@@ -76,8 +76,9 @@ if (!opts.submit) {
   process.exit(0);
 }
 
-// The same Idempotency-Key on a retry returns the same job instead of creating a second one.
-const key = process.env.IDEMPOTENCY_KEY ?? `chatgpt-answers-${randomUUID()}`;
+// Same inputs reuse the same job. Change run-1 to run-2 for another collection.
+const digest = createHash("sha256").update(JSON.stringify(body)).digest("hex").slice(0, 12);
+const key = process.env.IDEMPOTENCY_KEY || `chatgpt-answers-api-node-${digest}-run-1`;
 let job = (await call("POST", "/v1/answers", { ...body, wait: 50 }, { "Idempotency-Key": key, "X-Max-Price": quote.max_charge })).item;
 console.error(`job ${job.id} (Idempotency-Key ${key})`);
 while (job.counts.pending) {

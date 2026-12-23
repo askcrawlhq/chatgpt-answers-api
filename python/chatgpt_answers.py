@@ -2,7 +2,7 @@
 
 Standard library only (Python 3.9+). The script calls the hosted AskCrawl API; it does not scrape anything itself.
 
-    export API_KEY=ac_DEMO-public-samples-no-charge    # free demo key: returns a saved sample job
+    export ASKCRAWL_API_KEY=ac_DEMO-public-samples-no-charge    # free demo key: returns a saved sample job
     python3 chatgpt_answers.py "best crm for small business"               # quote only: free, creates nothing
     python3 chatgpt_answers.py "best crm for small business" --submit      # run it, wait, print the answers
     python3 chatgpt_answers.py "best crm for small business" --samples 3 --country GB \\
@@ -20,7 +20,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import uuid
+import hashlib
 
 API = "https://api.askcrawl.com"
 ENGINE = "chatgpt.web"
@@ -32,7 +32,7 @@ def call(method, path, body=None, headers=None):
         method=method,
         data=None if body is None else json.dumps(body).encode(),
         headers={
-            "Authorization": "Bearer " + os.environ["API_KEY"],
+            "Authorization": "Bearer " + os.environ["ASKCRAWL_API_KEY"],
             "Content-Type": "application/json",
             **(headers or {}),
         },
@@ -86,8 +86,8 @@ def main():
     parser.add_argument("--submit", action="store_true", help="run a real job (charged, except with the demo key)")
     parser.add_argument("--json", action="store_true", help="print raw answers as JSON lines")
     args = parser.parse_args()
-    if "API_KEY" not in os.environ:
-        sys.exit("Set API_KEY first: a key from https://www.askcrawl.com/console/keys/ or ac_DEMO-public-samples-no-charge")
+    if "ASKCRAWL_API_KEY" not in os.environ:
+        sys.exit("Set ASKCRAWL_API_KEY first: a key from https://www.askcrawl.com/console/keys/?utm_source=chatgpt-answers-api or ac_DEMO-public-samples-no-charge")
 
     body = {"prompts": args.prompts, "engines": [ENGINE], "samples": args.samples}
     if args.country:
@@ -103,8 +103,9 @@ def main():
         print("Quote only. Add --submit to collect.", file=sys.stderr)
         return
 
-    # The same Idempotency-Key on a retry returns the same job instead of creating a second one.
-    key = os.environ.get("IDEMPOTENCY_KEY") or f"chatgpt-answers-{uuid.uuid4()}"
+    # Same inputs reuse the same job. Change run-1 to run-2 for another collection.
+    digest = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
+    key = os.getenv("IDEMPOTENCY_KEY") or f"chatgpt-answers-api-python-{digest}-run-1"
     job = call("POST", "/v1/answers", {**body, "wait": 50},
                {"Idempotency-Key": key, "X-Max-Price": quote["max_charge"]})["item"]
     print(f"job {job['id']} (Idempotency-Key {key})", file=sys.stderr)
