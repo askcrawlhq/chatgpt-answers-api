@@ -31,6 +31,7 @@ searched for: best running shoes for flat feet stability shoes guide 2026
 
 - **Volume:** in the 30 days to December 23, 2026, AskCrawl collected 3,117 of 3,117 requested ChatGPT web answers. Half took 37 seconds or less. The [public status API](https://api.askcrawl.com/v1/status/engines) has the current 30 days.
 - **Evidence:** every answer records its capture time, login state and the country you asked for, and you can download the raw response with a SHA-256 checksum. It is kept for 12 months. The full tier can add a screenshot.
+- **Countries:** `basic`: 151, default `US`, for example `GB` or `DE`. `full`: 208, including `JP`, and any US state.
 - **Open data:** our [384-answer study](https://www.askcrawl.com/research/web-vs-api/) of Perplexity and DeepSeek, website or app against API, and the [source overlap data](https://github.com/askcrawlhq/ai-answer-source-overlap) of 13 AI engines are free to download.
 
 ## ChatGPT web answers and the OpenAI API
