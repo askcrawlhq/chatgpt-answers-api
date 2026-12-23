@@ -69,16 +69,14 @@ From your own Python code, the [official client](https://pypi.org/project/askcra
 from askcrawl import AskCrawl
 
 client = AskCrawl()  # Reads ASKCRAWL_API_KEY.
-run = client.ask_many(
-    ["Which running shoes are best for flat feet?"], ["chatgpt.web"], samples=1,
-    max_price="0.01",  # Refuses to start if it could cost more.
-    idempotency_key="chatgpt-shoes-run-1",  # Rerun to get the same answers at no extra charge. Change run-1 to run-2 to ask again.
-)
-for answer in run:
-    if answer["engine"] == "chatgpt.web" and answer["status"] == "answered":
-        print(answer["text"][:200])
-        for source in answer["citations"] or []:
-            print("used " if source["cited"] else "found", source["url"])
+run = client.ask_many("Which running shoes are best for flat feet?", "chatgpt.web",
+                      max_price="0.01",  # Refuses to start if it could cost more.
+                      # Rerun: same answers, no extra charge. Change run-1 to run-2 to ask again.
+                      idempotency_key="chatgpt-shoes-run-1")
+answer = next(each for each in run if each["engine"] == "chatgpt.web")
+print((answer["text"] or answer["status"])[:200])
+for source in answer["citations"] or []:
+    print("used " if source["cited"] else "found", source["url"])
 ```
 
 For Node.js, [`npm install askcrawl`](https://www.npmjs.com/package/askcrawl).
